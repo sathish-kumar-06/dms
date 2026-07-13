@@ -1,0 +1,9 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Wed Mar 04 14:39:54 IST 2026
+https\://maven-central.storage-download.googleapis.com/maven2/.lastUpdated=1772615394545
+https\://repo.gradle.org/gradle/libs-releases-local/.error=
+https\://nexus.flywaydb.org/repository/flyway/.error=Could not transfer artifact com.google.api\:gax-bom\:pom\:2.30.0 from/to flyway-repo (https\://nexus.flywaydb.org/repository/flyway/)\: nexus.flywaydb.org
+@default-flyway-community-db-support-https\://maven.pkg.github.com/flyway/flyway-community-db-support/.lastUpdated=1772615394508
+@default-flyway-repo-https\://nexus.flywaydb.org/repository/flyway/.lastUpdated=1772615394289
+https\://maven.pkg.github.com/flyway/flyway-community-db-support/.error=Could not transfer artifact com.google.api\:gax-bom\:pom\:2.30.0 from/to flyway-community-db-support (https\://maven.pkg.github.com/flyway/flyway-community-db-support)\: status code\: 401, reason phrase\: Unauthorized (401)
+https\://repo.gradle.org/gradle/libs-releases-local/.lastUpdated=1772615394279

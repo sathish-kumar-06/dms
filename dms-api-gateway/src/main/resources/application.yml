@@ -1,0 +1,214 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: dms-api-gateway
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+
+  cloud:
+    gateway:
+      # ── Global default filters (applied to every route) ──────────
+      default-filters:
+        - name: RequestRateLimiter
+          args:
+            redis-rate-limiter.replenishRate: 100      # tokens/sec
+            redis-rate-limiter.burstCapacity:  200     # burst up to 200
+            redis-rate-limiter.requestedTokens: 1
+            key-resolver: "#{@ipKeyResolver}"
+
+      # ── CORS (global) ────────────────────────────────────────────
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+      # ── Routes ───────────────────────────────────────────────────
+      routes:
+
+        # ── Auth Service (:8081) ────────────────────────────────────
+        # Public: login, register, refresh — no JWT required
+        - id: auth-public
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/auth/login, /api/auth/register, /api/auth/refresh, /api/auth/health
+          filters:
+            - StripPrefix=1
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # Protected auth admin endpoints
+        - id: auth-protected
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # ── OMS Bridge Service (:8082) ──────────────────────────────
+        # Webhook endpoint is public (verified by HMAC, not JWT)
+        - id: oms-webhook
+          uri: ${OMS_BRIDGE_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/oms/webhook/**
+          filters:
+            - StripPrefix=1
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+            # Higher rate limit for webhook (OMS may batch)
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: oms-protected
+          uri: ${OMS_BRIDGE_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/oms/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # ── Store Service (:8083) ───────────────────────────────────
+        - id: store-service
+          uri: ${STORE_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/stores/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # ── Order Service (:8084) ───────────────────────────────────
+        - id: order-service
+          uri: ${ORDER_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/orders/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # ── Driver Service (:8085) ──────────────────────────────────
+        - id: driver-service
+          uri: ${DRIVER_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/drivers/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # Driver location pings — tighter rate limit per driver
+        - id: driver-location
+          uri: ${DRIVER_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/drivers/*/location
+            - Method=POST
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 2     # 2 pings/sec per driver
+                redis-rate-limiter.burstCapacity: 5
+                key-resolver: "#{@userKeyResolver}"
+
+        # ── Dispatch Service (:8086) ────────────────────────────────
+        - id: dispatch-service
+          uri: ${DISPATCH_SERVICE_URL:http://localhost:8086}
+          predicates:
+            - Path=/api/dispatch/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # ── Tracking Service (:8087) ────────────────────────────────
+        # Public tracking page — no JWT
+        - id: tracking-public
+          uri: ${TRACKING_SERVICE_URL:http://localhost:8087}
+          predicates:
+            - Path=/api/tracking/public/**
+          filters:
+            - StripPrefix=1
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # WebSocket for live tracking (SockJS)
+        - id: tracking-websocket
+          uri: ${TRACKING_WS_URL:ws://localhost:8087}
+          predicates:
+            - Path=/ws/tracking/**
+          filters:
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        - id: tracking-service
+          uri: ${TRACKING_SERVICE_URL:http://localhost:8087}
+          predicates:
+            - Path=/api/tracking/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # ── Notification Service (:8088) ────────────────────────────
+        - id: notification-service
+          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8088}
+          predicates:
+            - Path=/api/notifications/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+        # ── Finance Service (:8089) ─────────────────────────────────
+        - id: finance-service
+          uri: ${FINANCE_SERVICE_URL:http://localhost:8089}
+          predicates:
+            - Path=/api/finance/**
+          filters:
+            - StripPrefix=1
+            - name: JwtAuthFilter
+            - AddRequestHeader=X-Gateway-Source, dms-gateway
+
+jwt:
+  secret: ${JWT_SECRET:dms-super-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm}
+
+app:
+  # Routes that bypass JWT entirely
+  public-paths:
+    - /api/auth/login
+    - /api/auth/register
+    - /api/auth/refresh
+    - /api/auth/health
+    - /api/oms/webhook/**
+    - /api/tracking/public/**
+    - /ws/tracking/**
+    - /actuator/health
+    - /actuator/info
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway
+  endpoint:
+    gateway:
+      enabled: true
+
+logging:
+  level:
+    com.dms.gateway: INFO
+    org.springframework.cloud.gateway: INFO

@@ -1,0 +1,72 @@
+services:
+  dms-finance-service:
+    build: .
+    container_name: dms-finance-service
+    ports:
+      - "8089:8089"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_HOST: dms-finance-postgres
+      DB_NAME: dms_finance_db
+      DB_USERNAME: dms_user
+      DB_PASSWORD: dms_password
+      REDIS_HOST: dms-finance-redis
+      KAFKA_SERVERS: dms-finance-kafka:29092
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis:    { condition: service_healthy }
+      kafka:    { condition: service_started }
+    networks: [dms-network]
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: dms-finance-postgres
+    ports: ["5440:5432"]
+    environment:
+      POSTGRES_DB: dms_finance_db
+      POSTGRES_USER: dms_user
+      POSTGRES_PASSWORD: dms_password
+    volumes: [postgres_finance_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U dms_user -d dms_finance_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [dms-network]
+
+  redis:
+    image: redis:7-alpine
+    container_name: dms-finance-redis
+    ports: ["6387:6379"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 10s
+      retries: 5
+    networks: [dms-network]
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: dms-finance-zookeeper
+    environment: { ZOOKEEPER_CLIENT_PORT: 2181 }
+    networks: [dms-network]
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: dms-finance-kafka
+    ports: ["9100:9092"]
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9100
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    depends_on: [zookeeper]
+    networks: [dms-network]
+
+volumes:
+  postgres_finance_data:
+networks:
+  dms-network:
+    driver: bridge

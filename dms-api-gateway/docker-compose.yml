@@ -1,0 +1,60 @@
+version: '3.9'
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DMS Full Platform — API Gateway + all 9 services
+#
+# Usage:
+#   docker-compose up -d                  # start everything
+#   docker-compose up -d dms-api-gateway  # start gateway only (services already running)
+#
+# All inter-service communication is on the shared dms-network.
+# Only the gateway port (8080) is exposed to the host.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── API Gateway ───────────────────────────────────────────────────────────
+  dms-api-gateway:
+    build: .
+    container_name: dms-api-gateway
+    ports:
+      - "8080:8080"          # Only external-facing port
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-dms-super-secret-key-must-be-at-least-256-bits-long-change-in-production}
+      REDIS_HOST: redis
+      # Downstream service URLs
+      AUTH_SERVICE_URL:         http://dms-auth-service:8081
+      OMS_BRIDGE_SERVICE_URL:   http://dms-oms-bridge-service:8082
+      STORE_SERVICE_URL:        http://dms-store-service:8083
+      ORDER_SERVICE_URL:        http://dms-order-service:8084
+      DRIVER_SERVICE_URL:       http://dms-driver-service:8085
+      DISPATCH_SERVICE_URL:     http://dms-dispatch-service:8086
+      TRACKING_SERVICE_URL:     http://dms-tracking-service:8087
+      TRACKING_WS_URL:          ws://dms-tracking-service:8087
+      NOTIFICATION_SERVICE_URL: http://dms-notification-service:8088
+      FINANCE_SERVICE_URL:      http://dms-finance-service:8089
+    depends_on:
+      redis: { condition: service_healthy }
+    networks: [dms-network]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL","wget -q --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── Shared Redis (rate limiting) ──────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: dms-gateway-redis
+    ports: ["6301:6301"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 10s
+      retries: 5
+    networks: [dms-network]
+
+networks:
+  dms-network:
+    driver: bridge
+    name: dms-network

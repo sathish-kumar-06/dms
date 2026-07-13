@@ -1,0 +1,9 @@
+spring:
+  jpa:
+    show-sql: true
+
+logging:
+  level:
+    com.dms.oms: DEBUG
+    org.springframework.kafka: INFO
+    org.hibernate.SQL: DEBUG

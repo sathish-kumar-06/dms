@@ -1,0 +1,6 @@
+package com.dms.finance.enums;
+public enum LedgerEntryType {
+    DELIVERY_REVENUE, COD_COLLECTED, COD_REMITTED,
+    DRIVER_COMMISSION, VENDOR_INVOICE, STORE_INVOICE,
+    RECONCILIATION, ADJUSTMENT
+}

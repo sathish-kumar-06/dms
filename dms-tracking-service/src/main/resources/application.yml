@@ -1,0 +1,94 @@
+server:
+  port: 8087
+  servlet:
+    context-path: /api/v1
+
+spring:
+  application:
+    name: dms-tracking-service
+  profiles:
+    active: dev
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:dms_tracking_db}
+    username: ${DB_USERNAME:dms_user}
+    password: ${DB_PASSWORD:dms_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+
+  cache:
+    type: redis
+
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: dms-tracking-service-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      properties:
+        spring.json.trusted.packages: "com.dms.*"
+        spring.json.use.type.headers: false
+
+app:
+  tracking:
+    # Public tracking base URL returned in responses
+    public-url: ${TRACKING_PUBLIC_URL:https://track.dms.com}
+    # How long to keep a tracking snapshot in Redis (seconds)
+    snapshot-ttl-seconds: 600        # 10 min
+    # ETA recalculation: assumed avg speed km/h in urban environment
+    avg-speed-kmh: 30
+    # How old a location ping can be before we consider it stale (seconds)
+    stale-location-seconds: 300
+    # Purge DB history older than N days
+    history-retention-days: 90
+  kafka:
+    topics:
+      driver-location:        dms.driver.location
+      order-status-changed:   dms.order.status.changed
+      tracking-events:        dms.tracking.events
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    com.dms.tracking: INFO

@@ -1,0 +1,99 @@
+server:
+  port: 8086
+  servlet:
+    context-path: /api/v1
+
+spring:
+  application:
+    name: dms-dispatch-service
+  profiles:
+    active: dev
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:dms_dispatch_db}
+    username: ${DB_USERNAME:dms_user}
+    password: ${DB_PASSWORD:dms_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+
+  cache:
+    type: redis
+
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: dms-dispatch-service-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      properties:
+        spring.json.trusted.packages: "com.dms.*"
+        spring.json.use.type.headers: false
+app:
+  dispatch:
+    # AUTO mode: how long to wait for a driver to accept before trying next best
+    auto-accept-timeout-seconds: 60
+    # BROADCAST mode: how long the offer window stays open
+    broadcast-timeout-seconds: 120
+    # How many candidates to consider in one AUTO round
+    auto-candidates-limit: 5
+    # Max rounds before escalating to manual
+    max-auto-rounds: 3
+    # Score weights for driver ranking
+    score:
+      rating-weight: 0.4
+      distance-weight: 0.4
+      success-rate-weight: 0.2
+  kafka:
+    topics:
+      dispatch-requested: dms.dispatch.requested
+      dispatch-assigned: dms.dispatch.assigned
+      dispatch-offer-sent: dms.dispatch.offer.sent
+      order-status-changed: dms.order.status.changed
+      driver-events: dms.driver.events
+      notification-trigger: dms.notification.trigger
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    com.dms.dispatch: INFO

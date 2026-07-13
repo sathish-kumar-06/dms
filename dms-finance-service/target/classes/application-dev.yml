@@ -1,0 +1,7 @@
+spring:
+  jpa:
+    show-sql: true
+logging:
+  level:
+    com.dms.finance: DEBUG
+    org.hibernate.SQL: DEBUG

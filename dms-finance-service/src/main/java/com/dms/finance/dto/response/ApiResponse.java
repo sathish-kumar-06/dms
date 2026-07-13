@@ -1,0 +1,68 @@
+package com.dms.finance.dto.response;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.*;
+import org.springframework.data.domain.Page;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Data
+@Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ApiResponse<T> {
+    private boolean success;
+    private T data;
+    private String message;
+    private LocalDateTime timestamp;
+    private ErrorDetail error;
+    private PaginationMeta pagination;
+
+    public static <T> ApiResponse<T> ok(T data) {
+        return ApiResponse.<T>builder().success(true).data(data).timestamp(LocalDateTime.now()).build();
+    }
+
+    public static <T> ApiResponse<T> message(String msg) {
+        return ApiResponse.<T>builder().success(true).message(msg).timestamp(LocalDateTime.now()).build();
+    }
+
+    public static <T> ApiResponse<List<T>> paged(Page<T> page) {
+        return ApiResponse.<List<T>>builder().success(true).data(page.getContent())
+                .pagination(PaginationMeta.of(page)).timestamp(LocalDateTime.now()).build();
+    }
+
+    public static <T> ApiResponse<T> error(String code, String msg) {
+        return ApiResponse.<T>builder().success(false)
+                .error(new ErrorDetail(code, msg, null)).timestamp(LocalDateTime.now()).build();
+    }
+
+    @Data
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ErrorDetail {
+        private String code;
+        private String message;
+        private List<FieldError> details;
+    }
+
+    @Data
+    @AllArgsConstructor
+    public static class FieldError {
+        private String field;
+        private String message;
+    }
+
+    @Data
+    @Builder
+    public static class PaginationMeta {
+        private int page, size, totalPages;
+        private long totalElements;
+        private boolean first, last;
+
+        public static PaginationMeta of(Page<?> p) {
+            return PaginationMeta.builder().page(p.getNumber()).size(p.getSize())
+                    .totalElements(p.getTotalElements()).totalPages(p.getTotalPages())
+                    .first(p.isFirst()).last(p.isLast()).build();
+        }
+    }
+}

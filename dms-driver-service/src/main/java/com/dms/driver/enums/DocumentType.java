@@ -1,0 +1,6 @@
+package com.dms.driver.enums;
+
+public enum DocumentType {
+    NATIONAL_ID, IQAMA, DRIVING_LICENSE, VEHICLE_REGISTRATION,
+    VEHICLE_INSURANCE, PROFILE_PHOTO, CONTRACT, OTHER
+}

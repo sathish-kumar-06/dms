@@ -1,0 +1,92 @@
+version: '3.9'
+
+services:
+
+  dms-driver-service:
+    build: .
+    container_name: dms-driver-service
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_HOST: postgres
+      DB_NAME: DMS
+      DB_USERNAME: posgtres
+      DB_PASSWORD: posgtres
+      REDIS_HOST: redis
+      KAFKA_SERVERS: kafka:29092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - dms-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: dms-driver-postgres
+    ports:
+      - "5436:5432"
+    environment:
+      POSTGRES_DB: DMS
+      POSTGRES_USER: posgtres
+      POSTGRES_PASSWORD: posgtres
+    volumes:
+      - postgres_driver_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U posgtres -d DMS"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dms-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: dms-driver-redis
+    ports:
+      - "6383:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dms-network
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: dms-driver-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    networks:
+      - dms-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: dms-driver-kafka
+    ports:
+      - "9096:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9096
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    depends_on:
+      - zookeeper
+    networks:
+      - dms-network
+
+volumes:
+  postgres_driver_data:
+
+networks:
+  dms-network:
+    driver: bridge
+    name: dms-network

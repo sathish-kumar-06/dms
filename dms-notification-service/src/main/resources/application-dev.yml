@@ -1,0 +1,12 @@
+spring:
+  jpa:
+    show-sql: true
+app:
+  notification:
+    sms:
+      provider: stub
+    push:
+      provider: stub
+logging:
+  level:
+    com.dms.notification: DEBUG
